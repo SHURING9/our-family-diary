@@ -103,6 +103,12 @@ let currentTargetFilter = "all";
 let items = [];
 let busy = false;
 
+// 목록은 PAGE_SIZE개씩 보여주고, 지난 일정은 접어 둠
+const PAGE_SIZE = 10;
+let visibleCount = PAGE_SIZE;
+let pastVisibleCount = PAGE_SIZE;
+let showPast = false;
+
 const weatherDescriptions = {
   0: ["☀️", "맑음"],
   1: ["🌤️", "대체로 맑음"],
@@ -271,6 +277,12 @@ function setupTargetOptions() {
   select.value = "family";
 }
 
+function resetListView() {
+  visibleCount = PAGE_SIZE;
+  pastVisibleCount = PAGE_SIZE;
+  showPast = false;
+}
+
 function updateTargetFilter() {
   document.querySelectorAll("[data-target-filter]").forEach(button => {
     button.classList.toggle(
@@ -279,6 +291,7 @@ function updateTargetFilter() {
     );
   });
 
+  resetListView();
   renderItems();
 }
 
@@ -398,6 +411,7 @@ function setCurrentKind(kind) {
   if (!kinds[kind]) return;
 
   currentKind = kind;
+  resetListView();
 
   document.querySelectorAll(".nav-item").forEach(button => {
     button.classList.toggle("active", button.dataset.kind === kind);
@@ -442,8 +456,12 @@ async function reloadItems() {
 }
 
 function updateSummary() {
+  const today = localDate();
+
   $("count-events").textContent =
-    items.filter(item => item.kind === "event" && !item.completed).length;
+    items.filter(item =>
+      item.kind === "event" && !item.completed && !isPastItem(item, today)
+    ).length;
 
   $("count-tasks").textContent =
     items.filter(item => item.kind === "task" && !item.completed).length;
@@ -455,9 +473,43 @@ function updateSummary() {
     items.filter(item => item.kind === "childcare").length;
 }
 
+// 날짜가 지난 일정과 식단 (할 일·장보기는 지나도 계속 보여줌)
+function isPastItem(item, today = localDate()) {
+  const lastDate = item.end_date || item.date;
+  return ["event", "meal"].includes(item.kind) &&
+    Boolean(lastDate) && lastDate < today;
+}
+
+// 오늘 일정(0) → 다가오는 일정(1) → 지난 일정(2)
+function compareFromToday(a, b, today) {
+  const info = item => {
+    const lastDate = item.end_date || item.date;
+    // 며칠짜리 일정은 진행 중이면 오늘 일정으로 봄
+    const group = item.date > today ? 1 : lastDate >= today ? 0 : 2;
+    return { group, lastDate, time: item.start_time || "" };
+  };
+
+  const x = info(a);
+  const y = info(b);
+
+  if (x.group !== y.group) return x.group - y.group;
+
+  // 지난 일정은 최근 것이 위, 가장 오래된 것이 아래
+  if (x.group === 2) {
+    return y.lastDate.localeCompare(x.lastDate) ||
+      b.date.localeCompare(a.date) ||
+      y.time.localeCompare(x.time);
+  }
+
+  // 오늘과 다가오는 일정은 가까운 날짜, 이른 시간이 위
+  return a.date.localeCompare(b.date) || x.time.localeCompare(y.time);
+}
+
 function renderItems() {
   const list = $("items-list");
   if (!list) return;
+
+  const today = localDate();
 
   const filtered = items
     .filter(item =>
@@ -468,21 +520,14 @@ function renderItems() {
     .sort((a, b) => {
       if (a.completed !== b.completed) return a.completed ? 1 : -1;
 
-      // '한눈에 보기'와 '가족 일정'은 최신 날짜가 위로
-      const newestFirst = ["all", "event"].includes(currentKind);
-
-      if (a.date && b.date && a.date !== b.date) {
-        return newestFirst
-          ? b.date.localeCompare(a.date)
-          : a.date.localeCompare(b.date);
-      }
-
-      // 같은 날짜라면 늦은 시간이 위로
-      const aTime = a.start_time || "";
-      const bTime = b.start_time || "";
-
-      if (newestFirst && a.date && b.date && aTime !== bTime) {
-        return bTime.localeCompare(aTime);
+      // '한눈에 보기'와 '가족 일정'은 오늘 → 다가오는 일정 → 지난 일정
+      if (a.date && b.date) {
+        if (["all", "event"].includes(currentKind)) {
+          const order = compareFromToday(a, b, today);
+          if (order) return order;
+        } else if (a.date !== b.date) {
+          return a.date.localeCompare(b.date);
+        }
       }
 
       if (a.date && !b.date) return -1;
@@ -495,7 +540,14 @@ function renderItems() {
   $("empty-state")?.classList.toggle("hidden", filtered.length !== 0);
   list.replaceChildren();
 
-  filtered.forEach(item => {
+  const current = filtered.filter(item => !isPastItem(item, today));
+
+  // 지난 항목은 최근 것이 위
+  const past = filtered
+    .filter(item => isPastItem(item, today))
+    .sort((a, b) => (b.end_date || b.date).localeCompare(a.end_date || a.date));
+
+  const appendCard = item => {
     const card = document.createElement("article");
     card.className = "item-card";
 
@@ -537,7 +589,52 @@ function renderItems() {
       </div>`;
 
     list.appendChild(card);
-  });
+  };
+
+  const appendButton = (action, label, expanded) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "list-toggle";
+    button.dataset.listAction = action;
+    if (expanded !== undefined) button.setAttribute("aria-expanded", expanded);
+    button.textContent = label;
+    list.appendChild(button);
+  };
+
+  current.slice(0, visibleCount).forEach(appendCard);
+
+  if (current.length > visibleCount) {
+    appendButton("more", `더 보기 (${current.length - visibleCount}개 남음) ▾`);
+  }
+
+  if (past.length) {
+    if (!current.length) {
+      const note = document.createElement("p");
+      note.className = "list-note";
+      note.textContent = "오늘 이후의 기록이 없어요.";
+      list.appendChild(note);
+    }
+
+    const pastName = currentKind === "event" ? "지난 일정"
+      : currentKind === "meal" ? "지난 식단" : "지난 일정·식단";
+
+    appendButton(
+      "toggle-past",
+      showPast ? `${pastName} 접기 ▴` : `${pastName} 보기 (${past.length}개) ▾`,
+      showPast
+    );
+
+    if (showPast) {
+      past.slice(0, pastVisibleCount).forEach(appendCard);
+
+      if (past.length > pastVisibleCount) {
+        appendButton(
+          "more-past",
+          `${pastName} 더 보기 (${past.length - pastVisibleCount}개 남음) ▾`
+        );
+      }
+    }
+  }
 
   updateSummary();
 }
@@ -996,6 +1093,62 @@ async function copyInviteCode() {
   }
 }
 
+// 상단 숫자 카드를 누르면 해당 목록으로 이동
+function bindSummaryCards() {
+  const targets = {
+    "count-events": "event",
+    "count-tasks": "task",
+    "count-shopping": "shopping",
+    "count-childcare": "childcare"
+  };
+
+  Object.entries(targets).forEach(([id, kind]) => {
+    const card = $(id)?.closest(".summary-card");
+    if (!card) return;
+
+    card.setAttribute("role", "button");
+    card.tabIndex = 0;
+
+    const open = () => {
+      // 카드의 숫자와 같도록 '모두 보기'로 바꿈
+      currentTargetFilter = "all";
+      updateTargetFilter();
+      setCurrentKind(kind);
+
+      document.querySelector(".target-filter-panel")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
+    card.addEventListener("click", open);
+    card.addEventListener("keydown", event => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      open();
+    });
+  });
+}
+
+// 아래로 내려가면 나타나는 '맨 위로' 버튼
+function setupTopButton() {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "top-button hidden";
+  button.setAttribute("aria-label", "맨 위로");
+  button.innerHTML = '<span aria-hidden="true">↑</span><small>맨 위</small>';
+  document.body.appendChild(button);
+
+  const update = () => {
+    button.classList.toggle("hidden", window.scrollY < 400);
+  };
+
+  button.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  window.addEventListener("scroll", update, { passive: true });
+  update();
+}
+
 // 모든 버튼과 폼의 이벤트 연결
 function bindEvents() {
   $("auth-form")?.addEventListener("submit", async event => {
@@ -1096,6 +1249,21 @@ function bindEvents() {
     const toggleButton = event.target.closest("[data-toggle]");
     const editButton = event.target.closest("[data-edit-item]");
     const deleteButton = event.target.closest("[data-delete]");
+    const listButton = event.target.closest("[data-list-action]");
+
+    if (listButton) {
+      const action = listButton.dataset.listAction;
+
+      if (action === "more") visibleCount += PAGE_SIZE;
+      if (action === "more-past") pastVisibleCount += PAGE_SIZE;
+      if (action === "toggle-past") {
+        showPast = !showPast;
+        pastVisibleCount = PAGE_SIZE;
+      }
+
+      renderItems();
+      return;
+    }
 
     if (toggleButton) {
       await toggleItem(toggleButton.dataset.toggle);
@@ -1120,6 +1288,8 @@ function bindEvents() {
 }
 
 bindEvents();
+bindSummaryCards();
+setupTopButton();
 
 // Google 일정을 가져온 뒤 가족 일정 목록을 다시 읽음
 window.addEventListener("family-calendar-synced", () => {
