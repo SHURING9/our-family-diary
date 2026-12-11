@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#FEFBED">
   <title>우리 가족의 하루</title>
-<meta name="theme-color" content="#FEFBED">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="웅뚜네">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="웅뚜네">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -73,12 +73,15 @@
 
       <section id="app-view" class="hidden">
         <div class="hero-card">
-          <div>
+          <div class="hero-main">
             <span class="eyebrow">OUR FAMILY, OUR LITTLE MOMENTS</span>
-            <div class="hero-title-row"><h1 id="greeting-title">우리 가족의 하루 <span>🌷</span></h1><div id="weather-widget" class="weather-widget" aria-live="polite"><span class="weather-icon">🌤️</span><span class="weather-copy"><strong>부천시 날씨 확인 중</strong><small>잠시만 기다려 주세요</small></span></div></div>
+            <h1 id="greeting-title">우리 가족의 하루 <span>🌷</span></h1>
             <p id="today-label">오늘의 일상을 차곡차곡 모아봐요.</p>
           </div>
-          <div class="family-badge"><span>🏠</span><span><small>함께 쓰는 공간</small><strong id="family-name-display">우리 가족</strong></span></div>
+          <div class="hero-chips">
+            <div id="weather-widget" class="weather-widget" aria-live="polite"><span class="weather-icon">🌤️</span><span class="weather-copy"><strong>부천시 날씨 확인 중</strong><small>잠시만 기다려 주세요</small></span></div>
+            <div class="family-badge"><span>🏠</span><span><small>함께 쓰는 공간</small><strong id="family-name-display">우리 가족</strong></span></div>
+          </div>
         </div>
 
         <div class="summary-grid">
