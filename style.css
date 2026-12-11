@@ -62,8 +62,9 @@ textarea { resize: vertical; }
 .sage { background: var(--sage-pale); } .peach { background: var(--peach); }
 .hero-card { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 34px 38px; border-radius: 24px; background: linear-gradient(115deg, #e4ebdd, #f4e8dc 90%); margin: 14px 0 20px; }
 .hero-card h1 { margin-bottom: 7px; font-family: "Gowun Dodum", sans-serif; }
-.hero-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; }
-.hero-title-row h1 { margin: 0; }
+.hero-main { min-width: 0; }
+.hero-chips { display: flex; align-items: stretch; gap: 10px; flex-shrink: 0; }
+.hero-chips .weather-widget, .hero-chips .family-badge { margin: 0; }
 .weather-widget { display: inline-flex; align-items: center; gap: 9px; max-width: 100%; padding: 9px 13px; border-radius: 14px; background: #fffdf8c9; border: 1px solid #ffffffc7; }
 .weather-icon { font-size: 25px; line-height: 1; }
 .weather-copy { display: flex; flex-direction: column; gap: 3px; }
@@ -157,6 +158,11 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 28px
   .setup-grid { grid-template-columns: 1fr; }
   .hero-card { padding: 25px 22px; align-items: flex-start; flex-direction: column; gap: 18px; }
   .family-badge { min-width: 0; }
+  .hero-chips { width: 100%; gap: 8px; }
+  .hero-chips .weather-widget, .hero-chips .family-badge { flex: 1 1 0; min-width: 0; padding: 10px 11px; gap: 8px; }
+  .hero-chips .weather-icon, .hero-chips .family-badge > span:first-child { font-size: 22px; }
+  .hero-chips .weather-copy { min-width: 0; }
+  .hero-chips .weather-copy small { line-height: 1.35; word-break: keep-all; }
   .summary-grid { grid-template-columns: repeat(2, 1fr); gap: 9px; }
   .summary-card { padding: 13px; gap: 9px; }
   .summary-card strong { font-size: 21px; }
